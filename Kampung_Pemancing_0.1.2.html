@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Kampung Pemancing — Prototype 0.1.2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#18251d;color:#f5f1df;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+#game{display:block;width:100vw;height:100dvh;image-rendering:pixelated;touch-action:none}
+.hud{position:fixed;z-index:3;top:12px;left:12px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 24px);pointer-events:none}
+.pill{background:#17251fe8;border:2px solid #718b67;border-radius:12px;padding:8px 12px;box-shadow:0 3px 0 #0d1712;font-weight:700;font-size:13px}
+#hint{position:fixed;z-index:3;bottom:18px;left:50%;transform:translateX(-50%);background:#17251fee;border:2px solid #718b67;border-radius:14px;padding:10px 16px;text-align:center;font-size:13px;max-width:90%;width:max-content}
+#panel{position:fixed;z-index:5;inset:0;background:#07110bcc;display:none;align-items:center;justify-content:center;padding:16px}
+.sheet{background:#f3e8c9;color:#382d20;border:4px solid #806342;border-radius:18px;width:min(440px,100%);max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 8px 0 #392b1e}
+h2{margin:0 0 8px;font-size:22px}.muted{color:#75654e;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button{border:0;border-radius:11px;background:#477b4b;color:white;padding:11px 14px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 0 #2b5030}
+button.alt{background:#8b6944;box-shadow:0 3px 0 #5e452d}button:disabled{opacity:.5}
+.item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #d8c8a6;gap:10px;font-size:14px}
+#toast{position:fixed;z-index:8;top:76px;left:50%;transform:translateX(-50%);background:#17251fee;border:2px solid #a9c18b;border-radius:12px;padding:10px 14px;display:none;text-align:center;font-weight:700}
+.controls{position:fixed;z-index:4;bottom:75px;left:14px;display:grid;grid-template-columns:44px 44px 44px;grid-template-rows:44px 44px 44px;gap:4px}
+.controls button{padding:0;background:#20362bdc;border:1px solid #91a77b;box-shadow:none;font-size:18px;touch-action:none}
+.controls .up{grid-column:2}.controls .left{grid-column:1;grid-row:2}.controls .down{grid-column:2;grid-row:2}.controls .right{grid-column:3;grid-row:2}
+#act{position:fixed;z-index:4;right:18px;bottom:92px;width:74px;height:74px;border-radius:50%;background:#d28b3d;color:#24180c;border:3px solid #f5d59b;box-shadow:0 4px 0 #81501f}
+@media(min-width:800px){.controls{left:24px;bottom:24px}.controls button{opacity:.55}#act{right:28px;bottom:28px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud"><div class="pill">🎣 Kampung Pemancing</div><div class="pill" id="money">💰 Rp 100</div><div class="pill" id="bag">🐟 Ikan: 0</div></div>
+<div id="hint">Jelajahi kampung. Dekati kolam atau lapak ikan.</div>
+<div id="toast"></div>
+<div class="controls"><button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button></div>
+<button id="act">AKSI</button>
+<div id="panel"><div class="sheet" id="sheet"></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,scale=1,camX=0,camY=0;
+function resize(){W=canvas.width=Math.floor(innerWidth*devicePixelRatio);H=canvas.height=Math.floor(innerHeight*devicePixelRatio);scale=devicePixelRatio;ctx.setTransform(scale,0,0,scale,0,0);W=innerWidth;H=innerHeight}
+addEventListener('resize',resize);resize();
+const world={w:1500,h:1100};
+const player={x:730,y:690,dir:'down',speed:2.35};
+const pond={x:280,y:300,w:390,h:245},shop={x:1000,y:470,w:190,h:130},rodShop={x:1080,y:170,w:190,h:130};
+const fishSeller={x:1095,y:615,name:'Pak Darto'};
+const houses=[{x:120,y:80,w:190,h:150,c:'#b86e4d'},{x:820,y:90,w:210,h:160,c:'#d1a45e'},{x:1180,y:760,w:190,h:150,c:'#9b7652'},{x:120,y:760,w:210,h:160,c:'#c17c56'}];
+const trees=[];for(let i=0;i<34;i++){let x=(i*197+73)%world.w,y=(i*131+47)%world.h;if(Math.abs(x-475)>250||Math.abs(y-420)>180)trees.push({x,y})}
+let inventory=[],money=100,mode=null,biteTimer=0,castTimer=0,toastTimer=0;
+let currentRod=0;
+const rods=[
+{name:'Pancing Bambu',price:0,maxKg:2,chanceRate:1,rarityEffect:1,desc:'Pancing awal untuk ikan kecil.'},
+{name:'Pancing Kayu',price:250,maxKg:5,chanceRate:1.15,rarityEffect:1.15,desc:'Lebih kuat dan sedikit meningkatkan peluang ikan langka.'},
+{name:'Pancing Fiber',price:900,maxKg:15,chanceRate:1.35,rarityEffect:1.45,desc:'Ringan, kuat, dan lebih menarik ikan langka.'},
+{name:'Pancing Carbon',price:2800,maxKg:40,chanceRate:1.6,rarityEffect:1.9,desc:'Untuk pemancing berpengalaman.'},
+{name:'Pancing Pro',price:8000,maxKg:100,chanceRate:1.9,rarityEffect:2.5,desc:'Peralatan kelas tinggi untuk ikan besar.'}
+];
+const fish=[
+{name:'Ikan Wader',rarity:'Biasa',chance:55,price:12,minKg:.1,maxKg:.6,color:'#c6b68c',tier:0},
+{name:'Ikan Nila',rarity:'Biasa',chance:25,price:28,minKg:.3,maxKg:1.8,color:'#c77b54',tier:0},
+{name:'Ikan Lele',rarity:'Tidak umum',chance:12,price:65,minKg:.5,maxKg:3.5,color:'#596a65',tier:1},
+{name:'Ikan Gurame',rarity:'Langka',chance:5,price:160,minKg:1,maxKg:7,color:'#d5a45d',tier:2},
+{name:'Ikan Gabus',rarity:'Epik',chance:2.5,price:450,minKg:2,maxKg:12,color:'#87906b',tier:3},
+{name:'Arwana Emas',rarity:'Legendaris',chance:.49,price:2200,minKg:4,maxKg:28,color:'#e6b84f',tier:4},
+{name:'Koi Mistik',rarity:'Mistik',chance:.01,price:10000,minKg:1,maxKg:8,color:'#ef8e8a',tier:5}
+];
+const keys={};addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key.toLowerCase()]=true;if(e.key===' '||e.key==='Enter')action()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('[data-dir]').forEach(b=>{const d=b.dataset.dir;const map={up:'arrowup',down:'arrowdown',left:'arrowleft',right:'arrowright'};b.addEventListener('pointerdown',e=>{e.preventDefault();keys[map[d]]=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[map[d]]=false))});
+document.getElementById('act').onclick=action;
+function say(t){let el=document.getElementById('toast');el.textContent=t;el.style.display='block';toastTimer=180}
+function updateHud(){document.getElementById('money').textContent='💰 Rp '+money.toLocaleString('id-ID');document.getElementById('bag').textContent='🐟 Ikan: '+inventory.length}
+function near(a,b=65){return Math.hypot(player.x-(a.x+a.w/2),player.y-(a.y+a.h/2))<b}
+function nearest(){if(near(pond,150))return 'pond';if(near(shop,110))return 'shop';if(near(rodShop,115))return 'rodShop';return null}
+function action(){if(mode){return}let n=nearest();if(n==='pond')openFishing();else if(n==='shop')openShop();else if(n==='rodShop')openRodShop();else say('Belum ada tempat untuk berinteraksi. Coba dekati kolam, lapak ikan, atau toko pancing.')}
+function showPanel(content){document.getElementById('sheet').innerHTML=content;document.getElementById('panel').style.display='flex';mode='panel'}
+function closePanel(){document.getElementById('panel').style.display='none';mode=null}
+function openFishing(){showPanel(`<h2>🎣 Tepi Kolam</h2><p>Kamu berdiri di tepi kolam kampung. Lempar kail dan tunggu ikan menyambar.</p><p class="muted">Setiap ikan punya peluang dan harga berbeda. Kesabaran bisa membawa tangkapan langka!</p><div class="actions"><button id="cast">Mulai memancing</button><button class="alt" id="back">Kembali</button></div><p id="fishstatus" class="muted"></p>`);document.getElementById('back').onclick=closePanel;document.getElementById('cast').onclick=cast}
+function cast(){if(castTimer>0)return;let btn=document.getElementById('cast'),status=document.getElementById('fishstatus');btn.disabled=true;status.textContent='Kail sudah dilempar... menunggu ikan menggigit';castTimer=1;let wait=(2200+Math.random()*2800)/rods[currentRod].chanceRate;setTimeout(()=>{status.textContent='🐟 Ada ikan yang menyambar!';btn.disabled=false;btn.textContent='Tarik kail!';btn.onclick=catchFish;castTimer=0;biteTimer=1},wait)}
+function catchFish(){if(!biteTimer)return;biteTimer=0;let rod=rods[currentRod],weighted=fish.map(f=>f.chance*Math.pow(rod.rarityEffect,f.tier)),sum=weighted.reduce((a,b)=>a+b,0),r=Math.random()*sum,acc=0,got=fish[0];for(let i=0;i<fish.length;i++){acc+=weighted[i];if(r<acc){got=fish[i];break}}let weight=got.minKg+Math.random()*(got.maxKg-got.minKg);let status=document.getElementById('fishstatus'),btn=document.getElementById('cast');if(weight>rod.maxKg){status.innerHTML=`<b>${got.name}</b> menyambar, tapi terlalu berat untuk ${rod.name}!<br>Ikan berhasil lepas. Maksimum pancing: ${rod.maxKg} kg.`;btn.textContent='Coba lagi';btn.disabled=false;btn.onclick=()=>{status.textContent='';btn.textContent='Mulai memancing';btn.onclick=cast};return}got={...got,weight};inventory.push(got);updateHud();status.innerHTML=`Kamu mendapatkan <b>${got.name}</b>!<br>Kelangkaan: ${got.rarity}<br>Berat: ${weight.toFixed(2)} kg<br>Harga jual: Rp ${got.price.toLocaleString('id-ID')}`;btn.textContent='Mancing lagi';btn.disabled=false;btn.onclick=()=>{status.textContent='';btn.textContent='Mulai memancing';btn.onclick=cast}}
+function fishSellValue(f){return Math.max(1,Math.round(f.price*(f.weight||1)));}
+function openShop(){
+ let total=inventory.reduce((s,f)=>s+fishSellValue(f),0);
+ let rows=inventory.length?inventory.map((f,i)=>`<div class="item"><span><b>${f.name}</b><br><span class="muted">${f.rarity} • ${(f.weight||1).toFixed(2)} kg</span></span><b>Rp ${fishSellValue(f).toLocaleString('id-ID')}</b></div>`).join(''):'<p class="muted">Tas ikan masih kosong. Coba mancing dulu di kolam.</p>';
+ showPanel(`<h2>🐟 Penjual Ikan — Pak Darto</h2><p>“Selamat datang! Hasil tangkapanmu saya beli. Makin berat ikannya, makin tinggi harganya.”</p><div class="item"><span>Ikan di tas</span><b>${inventory.length}</b></div>${rows}<div class="item"><span><b>Total penjualan</b></span><b>Rp ${total.toLocaleString('id-ID')}</b></div><div class="actions"><button id="sell" ${inventory.length?'':'disabled'}>Jual semua ikan</button><button class="alt" id="back">Nanti dulu</button></div><p class="muted">Harga dihitung dari harga dasar ikan × berat tangkapan (kg).</p>`);
+ document.getElementById('back').onclick=closePanel;
+ document.getElementById('sell').onclick=()=>{
+   if(!inventory.length)return;
+   let earned=inventory.reduce((s,f)=>s+fishSellValue(f),0);
+   money+=earned;inventory=[];updateHud();
+   say('Pak Darto membeli semua ikan! +Rp '+earned.toLocaleString('id-ID'));
+   closePanel();
+ };
+}
+function openRodShop(){let list=rods.map((r,i)=>`<div class="item"><div><b>${r.name}</b><br><span class="muted">${r.desc}</span><br><span class="muted">Maks ${r.maxKg} kg • Chance ${r.chanceRate.toFixed(2)}x • Rarity effect ${r.rarityEffect.toFixed(2)}x</span></div><div style="text-align:right;white-space:nowrap"><b>Rp ${r.price.toLocaleString('id-ID')}</b><br>${i===currentRod?'<b>Dipakai</b>':i<currentRod?'<span class="muted">Dimiliki</span>':`<button data-buy="${i}" ${money<r.price?'disabled':''}>Beli</button>`}</div></div>`).join('');showPanel(`<h2>🎣 Toko Pancing Pak Udin</h2><p>“Pilih pancing yang cocok. Makin bagus alatnya, makin besar ikan dan makin langka tangkapan yang bisa kamu incar.”</p><p class="muted">Uang kamu: Rp ${money.toLocaleString('id-ID')}</p>${list}<div class="actions"><button class="alt" id="back">Tutup toko</button></div>`);document.getElementById('back').onclick=closePanel;document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{let i=Number(b.dataset.buy),r=rods[i];if(i!==currentRod&&i>currentRod&&money>=r.price){money-=r.price;currentRod=i;updateHud();say(r.name+' berhasil dibeli!');openRodShop()}})}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function drawWorld(){
+ rect(0,0,world.w,world.h,'#83a96b');
+ // patches of grass
+ for(let y=0;y<world.h;y+=48)for(let x=0;x<world.w;x+=48){if(((x*7+y*3)%11)<4)rect(x+8,y+12,3,3,'#71965c')}
+ // village road network
+ rect(0,610,world.w,92,'#c8ad7c');rect(690,0,82,world.h,'#c8ad7c');rect(0,605,world.w,7,'#e0c99a');rect(0,696,world.w,7,'#e0c99a');
+ // side footpath to pond and shop
+ rect(475,500,65,110,'#c8ad7c');rect(772,500,320,65,'#c8ad7c');
+ // pond and shore
+ ctx.fillStyle='#b99a68';ctx.beginPath();ctx.ellipse(475,422,220,150,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#4c9eaa';ctx.beginPath();ctx.ellipse(475,412,198,130,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#77c3c1';ctx.beginPath();ctx.ellipse(430,370,65,18,-.3,0,Math.PI*2);ctx.fill();
+ // houses
+ houses.forEach(h=>{rect(h.x,h.y+35,h.w,h.h-35,'#d9c49b');rect(h.x-8,h.y+25,h.w+16,30,h.c);ctx.fillStyle=h.c;ctx.beginPath();ctx.moveTo(h.x-12,h.y+28);ctx.lineTo(h.x+h.w/2,h.y-35);ctx.lineTo(h.x+h.w+12,h.y+28);ctx.closePath();ctx.fill();rect(h.x+h.w*.42,h.y+90,34,60,'#694a35');rect(h.x+20,h.y+68,34,30,'#83c4c4')});
+ // fish stall
+ rect(shop.x,shop.y+35,shop.w,95,'#b9824d');rect(shop.x-8,shop.y+20,shop.w+16,22,'#e0bd72');rect(shop.x+22,shop.y+57,145,25,'#f0dcae');rect(shop.x+55,shop.y+90,65,40,'#77523a');
+ // Pak Darto berdiri di depan lapak sebagai NPC penjual ikan
+ ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(fishSeller.x,fishSeller.y+10,13,6,0,0,Math.PI*2);ctx.fill();
+ rect(fishSeller.x-8,fishSeller.y-2,16,16,'#527c54');
+ rect(fishSeller.x-7,fishSeller.y-17,14,13,'#d9a77c');
+ rect(fishSeller.x-8,fishSeller.y-20,16,6,'#49372c');
+ rect(fishSeller.x-4,fishSeller.y-12,2,2,'#30251e');rect(fishSeller.x+2,fishSeller.y-12,2,2,'#30251e');
+ ctx.fillStyle='#fff3d1';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('Pak Darto',fishSeller.x,fishSeller.y-27);
+ // fishing gear shop
+ rect(rodShop.x,rodShop.y+35,rodShop.w,95,'#9d7650');rect(rodShop.x-8,rodShop.y+20,rodShop.w+16,22,'#5d8050');rect(rodShop.x+20,rodShop.y+55,150,28,'#e9d7ad');rect(rodShop.x+65,rodShop.y+90,58,40,'#694a35');
+ rect(rodShop.x+82,rodShop.y-2,5,30,'#8c6039');rect(rodShop.x+72,rodShop.y-8,25,10,'#d6b46c');
+ // trees
+ trees.forEach(t=>{ctx.fillStyle='#684b32';ctx.fillRect(t.x-5,t.y+10,10,22);ctx.fillStyle='#376b43';ctx.beginPath();ctx.arc(t.x,t.y,20,0,Math.PI*2);ctx.fill();ctx.fillStyle='#4d8750';ctx.beginPath();ctx.arc(t.x-8,t.y-7,12,0,Math.PI*2);ctx.fill()});
+ // fishing dock
+ rect(590,470,76,18,'#9a7047');for(let i=0;i<5;i++)rect(594+i*14,470,3,18,'#6d4b30');
+ // signposts
+ rect(1040,420,5,42,'#765438');rect(1021,415,45,18,'#e8d69d');
+}
+function drawPlayer(){let x=player.x,y=player.y; // shadow
+ ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(x,y+10,12,6,0,0,Math.PI*2);ctx.fill();
+ // feet
+ rect(x-8,y+5,6,7,'#493a2e');rect(x+2,y+5,6,7,'#493a2e');
+ // body and head
+ rect(x-10,y-10,20,18,'#3f7192');rect(x-8,y-22,16,14,'#e7b88c');rect(x-9,y-25,18,7,'#49372c');
+ rect(x-5,y-17,2,2,'#30251e');rect(x+3,y-17,2,2,'#30251e');
+}
+function loop(){
+ let dx=0,dy=0;if(keys.arrowup||keys.w){dy=-1;player.dir='up'}if(keys.arrowdown||keys.s){dy=1;player.dir='down'}if(keys.arrowleft||keys.a){dx=-1;player.dir='left'}if(keys.arrowright||keys.d){dx=1;player.dir='right'}
+ if(dx||dy){let l=Math.hypot(dx,dy);let nx=player.x+dx/l*player.speed,ny=player.y+dy/l*player.speed;if(nx>20&&nx<world.w-20)player.x=nx;if(ny>20&&ny<world.h-20)player.y=ny}
+ camX=Math.max(0,Math.min(world.w-W,player.x-W/2));camY=Math.max(0,Math.min(world.h-H,player.y-H/2));
+ ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(-camX,-camY);drawWorld();drawPlayer();ctx.restore();
+ let n=nearest();document.getElementById('hint').textContent=n==='pond'?'Dekati kolam: tekan AKSI untuk memancing':n==='shop'?'Dekati Pak Darto: tekan AKSI untuk menjual ikan':n==='rodShop'?'Dekati toko pancing: tekan AKSI untuk membeli alat':'Gerak: WASD / tombol arah • Cari kolam, lapak ikan, dan toko pancing';
+ if(toastTimer>0&&--toastTimer===0)document.getElementById('toast').style.display='none';
+ requestAnimationFrame(loop)
+}
+document.getElementById('panel').addEventListener('click',e=>{if(e.target.id==='panel')closePanel()});
+updateHud();loop();
+})();
+</script></body></html>
