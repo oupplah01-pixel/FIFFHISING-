@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>FIFFISHING! — Prototype 0.1.8</title>
+<title>FIFFISHING! — Prototype 0.1.9</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{touch-action:manipulation;margin:0;background:#18251d;color:#f5f1df;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 #game{display:block;width:100vw;height:100dvh;image-rendering:pixelated;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
@@ -47,7 +47,7 @@ pointer-events:none}
 </style>
 </head>
 <body>
-<canvas id="game"></canvas><div id="version">FIFFISHING! v0.1.8</div>
+<canvas id="game"></canvas><div id="version">FIFFISHING! v0.1.9</div>
 <div class="hud"><div class="pill">🎣 FIFFISHING!</div><div class="pill" id="money">💰 Rp 100</div><div class="pill" id="bag">🐟 Ikan: 0</div></div>
 <div id="hint">Jelajahi kampung. Dekati kolam atau lapak ikan.</div>
 <div id="toast"></div><button id="adminBtn" type="button">⚙ ADMIN</button>
@@ -86,6 +86,9 @@ const trees=[];for(let i=0;i<34;i++){let x=(i*197+73)%world.w,y=(i*131+47)%world
 let inventory=[],money=100,mode=null,biteTimer=0,castTimer=0,toastTimer=0;
 let currentRod=0;
 let forcedFishNext=null;
+// Partikel Galaxy Rod yang tertinggal sesaat saat karakter bergerak.
+const galaxyParticles=[];
+let galaxySpawnTick=0;
 
 // Simpan progres lokal di perangkat/browser yang sama.
 const SAVE_KEY='fiffishing_save_v1';
@@ -136,7 +139,8 @@ const rods=[
 {name:'Pancing Kayu',price:250,maxKg:5,chanceRate:1.15,rarityEffect:1.15,desc:'Lebih kuat dan sedikit meningkatkan peluang ikan langka.'},
 {name:'Pancing Fiber',price:900,maxKg:15,chanceRate:1.35,rarityEffect:1.45,desc:'Ringan, kuat, dan lebih menarik ikan langka.'},
 {name:'Pancing Carbon',price:2800,maxKg:40,chanceRate:1.6,rarityEffect:1.9,desc:'Untuk pemancing berpengalaman.'},
-{name:'Pancing Pro',price:8000,maxKg:100,chanceRate:1.9,rarityEffect:2.5,desc:'Peralatan kelas tinggi untuk ikan besar.'}
+{name:'Pancing Pro',price:8000,maxKg:100,chanceRate:1.9,rarityEffect:2.5,desc:'Peralatan kelas tinggi untuk ikan besar.'},
+{name:'Galaxy Rod',price:500000,maxKg:999,chanceRate:3.5,rarityEffect:4.5,desc:'Pancing Secret hitam-ungu dengan aura galaksi dan jejak partikel saat berjalan.'}
 ];
 const fish=[
 {name:'Ikan Wader',rarity:'Biasa',chance:55,price:12,minKg:.1,maxKg:.6,color:'#c6b68c',tier:0},
@@ -317,17 +321,37 @@ function drawWorld(){
  // signposts
  rect(1040,420,5,42,'#765438');rect(1021,415,45,18,'#e8d69d');
 }
-function drawPlayer(){let x=player.x,y=player.y; // shadow
+function drawGalaxyRod(x,y){
+ const angles={down:0.52,up:Math.PI+0.52,left:-0.95,right:0.95};
+ ctx.save();ctx.translate(x+7,y-2);ctx.rotate(angles[player.dir]??0.52);
+ ctx.shadowColor='#a34cff';ctx.shadowBlur=13;ctx.strokeStyle='#6e28b8';ctx.lineWidth=7;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-57);ctx.stroke();
+ ctx.shadowBlur=0;ctx.strokeStyle='#171020';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-57);ctx.stroke();
+ ctx.strokeStyle='#bd63ff';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(-1,-5);ctx.lineTo(1,-18);ctx.lineTo(-1,-29);ctx.lineTo(1,-42);ctx.lineTo(0,-55);ctx.stroke();
+ ctx.fillStyle='#241331';ctx.beginPath();ctx.moveTo(-4,-48);ctx.lineTo(0,-65);ctx.lineTo(4,-48);ctx.lineTo(1,-52);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#e0a2ff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-3,-47);ctx.lineTo(0,-62);ctx.lineTo(3,-47);ctx.stroke();
+ ctx.fillStyle='#24152f';ctx.fillRect(-5,-8,10,7);ctx.fillStyle='#b75cff';ctx.fillRect(-2,-7,4,4);
+ ctx.restore();
+}
+function drawGalaxyParticles(){
+ for(let i=galaxyParticles.length-1;i>=0;i--){const p=galaxyParticles[i];p.life--;if(p.life<=0){galaxyParticles.splice(i,1);continue;}const a=p.life/p.max;ctx.globalAlpha=a;ctx.shadowColor='#b45cff';ctx.shadowBlur=7;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size*a,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.shadowBlur=0;}
+}
+function drawPlayer(){let x=player.x,y=player.y;
+ drawGalaxyParticles();
  ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(x,y+10,12,6,0,0,Math.PI*2);ctx.fill();
- // feet
  rect(x-8,y+5,6,7,'#493a2e');rect(x+2,y+5,6,7,'#493a2e');
- // body and head
  rect(x-10,y-10,20,18,'#3f7192');rect(x-8,y-22,16,14,'#e7b88c');rect(x-9,y-25,18,7,'#49372c');
  rect(x-5,y-17,2,2,'#30251e');rect(x+3,y-17,2,2,'#30251e');
+ if(currentRod===rods.length-1)drawGalaxyRod(x,y);
 }
 function loop(){
  let dx=0,dy=0;if(keys.arrowup||keys.w){dy=-1;player.dir='up'}if(keys.arrowdown||keys.s){dy=1;player.dir='down'}if(keys.arrowleft||keys.a){dx=-1;player.dir='left'}if(keys.arrowright||keys.d){dx=1;player.dir='right'}
  if(dx||dy){let l=Math.hypot(dx,dy);let nx=player.x+dx/l*player.speed,ny=player.y+dy/l*player.speed;if(nx>20&&nx<world.w-20)player.x=nx;if(ny>20&&ny<world.h-20)player.y=ny}
+ if(currentRod===rods.length-1){
+   galaxySpawnTick++;
+   if((dx||dy)&&galaxySpawnTick%3===0){const colors=['#b65cff','#7c35d6','#e2a6ff','#6730a8'];galaxyParticles.push({x:player.x+(Math.random()-.5)*15-(dx/(Math.hypot(dx,dy)||1))*9,y:player.y+(Math.random()-.5)*13-(dy/(Math.hypot(dx,dy)||1))*9,life:24+Math.random()*15,max:39,size:1.2+Math.random()*2.1,color:colors[Math.floor(Math.random()*colors.length)]});}
+   if(galaxySpawnTick%13===0)galaxyParticles.push({x:player.x+7+(Math.random()-.5)*27,y:player.y-22+(Math.random()-.5)*35,life:18,max:18,size:1+Math.random()*1.8,color:'#d7a0ff'});
+ }else{galaxyParticles.length=0;galaxySpawnTick=0}
  camX=Math.max(0,Math.min(world.w-W,player.x-W/2));camY=Math.max(0,Math.min(world.h-H,player.y-H/2));
  ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(-camX,-camY);drawWorld();drawPlayer();ctx.restore();
  let n=nearest();document.getElementById('hint').textContent=n==='pond'?'Dekati kolam: tekan AKSI untuk memancing':n==='shop'?'Dekati Pak Darto: tekan AKSI untuk menjual ikan':n==='rodShop'?'Dekati toko pancing: tekan AKSI untuk membeli alat':'Gerak: WASD / tombol arah • Cari kolam, lapak ikan, dan toko pancing';
