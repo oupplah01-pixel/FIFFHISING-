@@ -4,15 +4,16 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Kampung Pemancing — Prototype 0.1.2</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#18251d;color:#f5f1df;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
-#game{display:block;width:100vw;height:100dvh;image-rendering:pixelated;touch-action:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;background:#18251d;color:#f5f1df;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+#game{display:block;width:100vw;height:100dvh;image-rendering:pixelated;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
 .hud{position:fixed;z-index:3;top:12px;left:12px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 24px);pointer-events:none}
+.hud,.pill,#hint,#toast,.controls,.controls button,#act{ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none }
 .pill{background:#17251fe8;border:2px solid #718b67;border-radius:12px;padding:8px 12px;box-shadow:0 3px 0 #0d1712;font-weight:700;font-size:13px}
 #hint{position:fixed;z-index:3;bottom:18px;left:50%;transform:translateX(-50%);background:#17251fee;border:2px solid #718b67;border-radius:14px;padding:10px 16px;text-align:center;font-size:13px;max-width:90%;width:max-content}
 #panel{position:fixed;z-index:5;inset:0;background:#07110bcc;display:none;align-items:center;justify-content:center;padding:16px}
 .sheet{background:#f3e8c9;color:#382d20;border:4px solid #806342;border-radius:18px;width:min(440px,100%);max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 8px 0 #392b1e}
 h2{margin:0 0 8px;font-size:22px}.muted{color:#75654e;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-button{border:0;border-radius:11px;background:#477b4b;color:white;padding:11px 14px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 0 #2b5030}
+button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;border:0;border-radius:11px;background:#477b4b;color:white;padding:11px 14px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 0 #2b5030}
 button.alt{background:#8b6944;box-shadow:0 3px 0 #5e452d}button:disabled{opacity:.5}
 .item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #d8c8a6;gap:10px;font-size:14px}
 #toast{position:fixed;z-index:8;top:76px;left:50%;transform:translateX(-50%);background:#17251fee;border:2px solid #a9c18b;border-radius:12px;padding:10px 14px;display:none;text-align:center;font-weight:700}
@@ -33,6 +34,12 @@ button.alt{background:#8b6944;box-shadow:0 3px 0 #5e452d}button:disabled{opacity
 <div id="panel"><div class="sheet" id="sheet"></div></div>
 <script>
 (()=>{
+// Hindari pop-up seleksi teks iOS/iPadOS saat pemain menekan atau menahan area game.
+['contextmenu','selectstart','dragstart'].forEach(type=>{
+  document.addEventListener(type,e=>{
+    if(e.target.closest('#game,.hud,#hint,#toast,.controls,#act')) e.preventDefault();
+  },{passive:false});
+});
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 let W=0,H=0,scale=1,camX=0,camY=0;
 function resize(){W=canvas.width=Math.floor(innerWidth*devicePixelRatio);H=canvas.height=Math.floor(innerHeight*devicePixelRatio);scale=devicePixelRatio;ctx.setTransform(scale,0,0,scale,0,0);W=innerWidth;H=innerHeight}
