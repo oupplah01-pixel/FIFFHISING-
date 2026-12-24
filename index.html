@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>FIFFISHING! — Prototype 0.1.9</title>
+<title>FIFFISHING! — Prototype 0.1.11</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{touch-action:manipulation;margin:0;background:#18251d;color:#f5f1df;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 #game{display:block;width:100vw;height:100dvh;image-rendering:pixelated;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
@@ -47,7 +47,7 @@ pointer-events:none}
 </style>
 </head>
 <body>
-<canvas id="game"></canvas><div id="version">FIFFISHING! v0.1.9</div>
+<canvas id="game"></canvas><div id="version">FIFFISHING! v0.1.11</div>
 <div class="hud"><div class="pill">🎣 FIFFISHING!</div><div class="pill" id="money">💰 Rp 100</div><div class="pill" id="bag">🐟 Ikan: 0</div></div>
 <div id="hint">Jelajahi kampung. Dekati kolam atau lapak ikan.</div>
 <div id="toast"></div><button id="adminBtn" type="button">⚙ ADMIN</button>
@@ -81,6 +81,7 @@ const world={w:1500,h:1100};
 const player={x:730,y:690,dir:'down',speed:2.35};
 const pond={x:280,y:300,w:390,h:245},shop={x:1000,y:470,w:190,h:130},rodShop={x:1080,y:170,w:190,h:130};
 const fishSeller={x:1095,y:615,name:'Pak Darto'};
+const rodSeller={x:1175,y:342,w:1,h:1,name:'Pak Udin'};
 const houses=[{x:120,y:80,w:190,h:150,c:'#b86e4d'},{x:820,y:90,w:210,h:160,c:'#d1a45e'},{x:1180,y:760,w:190,h:150,c:'#9b7652'},{x:120,y:760,w:210,h:160,c:'#c17c56'}];
 const trees=[];for(let i=0;i<34;i++){let x=(i*197+73)%world.w,y=(i*131+47)%world.h;if(Math.abs(x-475)>250||Math.abs(y-420)>180)trees.push({x,y})}
 let inventory=[],money=100,mode=null,biteTimer=0,castTimer=0,toastTimer=0;
@@ -159,8 +160,8 @@ document.getElementById('act').onclick=action;
 function say(t){let el=document.getElementById('toast');el.textContent=t;el.style.display='block';toastTimer=180}
 function updateHud(){document.getElementById('money').textContent='💰 Rp '+money.toLocaleString('id-ID');document.getElementById('bag').textContent='🐟 Ikan: '+inventory.length}
 function near(a,b=65){return Math.hypot(player.x-(a.x+a.w/2),player.y-(a.y+a.h/2))<b}
-function nearest(){if(near(pond,150))return 'pond';if(near(shop,110))return 'shop';if(near(rodShop,115))return 'rodShop';return null}
-function action(){if(mode){return}let n=nearest();if(n==='pond')openFishing();else if(n==='shop')openShop();else if(n==='rodShop')openRodShop();else say('Belum ada tempat untuk berinteraksi. Coba dekati kolam, lapak ikan, atau toko pancing.')}
+function nearest(){if(near(pond,150))return 'pond';if(near(shop,110))return 'shop';if(near(rodSeller,95))return 'rodShop';return null}
+function action(){if(mode){return}let n=nearest();if(n==='pond')openFishing();else if(n==='shop')openShop();else if(n==='rodShop')openRodShop();else say('Belum ada tempat untuk berinteraksi. Coba dekati kolam, Pak Darto, atau Pak Udin di toko pancing.')}
 function showPanel(content){document.getElementById('sheet').innerHTML=content;document.getElementById('panel').style.display='flex';mode='panel'}
 function closePanel(){document.getElementById('panel').style.display='none';mode=null}
 function openFishing(){showPanel(`<h2>🎣 Tepi Kolam</h2><p>Kamu berdiri di tepi kolam kampung. Lempar kail dan tunggu ikan menyambar.</p><p class="muted">Setiap ikan punya peluang dan harga berbeda. Kesabaran bisa membawa tangkapan langka!</p><div class="actions"><button id="cast">Mulai memancing</button><button class="alt" id="back">Kembali</button></div><p id="fishstatus" class="muted"></p>`);document.getElementById('back').onclick=closePanel;document.getElementById('cast').onclick=cast}
@@ -314,6 +315,12 @@ function drawWorld(){
  // fishing gear shop
  rect(rodShop.x,rodShop.y+35,rodShop.w,95,'#9d7650');rect(rodShop.x-8,rodShop.y+20,rodShop.w+16,22,'#5d8050');rect(rodShop.x+20,rodShop.y+55,150,28,'#e9d7ad');rect(rodShop.x+65,rodShop.y+90,58,40,'#694a35');
  rect(rodShop.x+82,rodShop.y-2,5,30,'#8c6039');rect(rodShop.x+72,rodShop.y-8,25,10,'#d6b46c');
+ // Pak Udin, NPC penjaga toko pancing berdiri di depan tokonya
+ ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(rodSeller.x,rodSeller.y+11,14,6,0,0,Math.PI*2);ctx.fill();
+ rect(rodSeller.x-9,rodSeller.y-3,18,17,'#493b70');rect(rodSeller.x-7,rodSeller.y-18,14,14,'#d9a77c');
+ rect(rodSeller.x-9,rodSeller.y-22,18,7,'#30243f');rect(rodSeller.x-5,rodSeller.y-13,2,2,'#30251e');rect(rodSeller.x+3,rodSeller.y-13,2,2,'#30251e');
+ rect(rodSeller.x+8,rodSeller.y-2,3,19,'#8b633d');rect(rodSeller.x+9,rodSeller.y-9,2,10,'#c69a5b');
+ ctx.fillStyle='#fff3d1';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('Pak Udin',rodSeller.x,rodSeller.y-29);
  // trees
  trees.forEach(t=>{ctx.fillStyle='#684b32';ctx.fillRect(t.x-5,t.y+10,10,22);ctx.fillStyle='#376b43';ctx.beginPath();ctx.arc(t.x,t.y,20,0,Math.PI*2);ctx.fill();ctx.fillStyle='#4d8750';ctx.beginPath();ctx.arc(t.x-8,t.y-7,12,0,Math.PI*2);ctx.fill()});
  // fishing dock
@@ -323,18 +330,34 @@ function drawWorld(){
 }
 function drawGalaxyRod(x,y){
  const angles={down:0.52,up:Math.PI+0.52,left:-0.95,right:0.95};
- ctx.save();ctx.translate(x+7,y-2);ctx.rotate(angles[player.dir]??0.52);
- ctx.shadowColor='#a34cff';ctx.shadowBlur=13;ctx.strokeStyle='#6e28b8';ctx.lineWidth=7;ctx.lineCap='round';
- ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-57);ctx.stroke();
- ctx.shadowBlur=0;ctx.strokeStyle='#171020';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-57);ctx.stroke();
- ctx.strokeStyle='#bd63ff';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(-1,-5);ctx.lineTo(1,-18);ctx.lineTo(-1,-29);ctx.lineTo(1,-42);ctx.lineTo(0,-55);ctx.stroke();
- ctx.fillStyle='#241331';ctx.beginPath();ctx.moveTo(-4,-48);ctx.lineTo(0,-65);ctx.lineTo(4,-48);ctx.lineTo(1,-52);ctx.closePath();ctx.fill();
- ctx.strokeStyle='#e0a2ff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-3,-47);ctx.lineTo(0,-62);ctx.lineTo(3,-47);ctx.stroke();
- ctx.fillStyle='#24152f';ctx.fillRect(-5,-8,10,7);ctx.fillStyle='#b75cff';ctx.fillRect(-2,-7,4,4);
- ctx.restore();
+ ctx.save();ctx.translate(x+7,y-3);ctx.rotate(angles[player.dir]??0.52);
+ // Aura besar berlapis agar Galaxy Rod terbaca jelas sebagai pancing Secret.
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ const aura=ctx.createLinearGradient(0,0,0,-76);aura.addColorStop(0,'rgba(160,55,255,.05)');aura.addColorStop(.48,'rgba(168,57,255,.42)');aura.addColorStop(1,'rgba(226,165,255,.12)');
+ ctx.strokeStyle=aura;ctx.lineWidth=19;ctx.lineCap='round';ctx.shadowColor='#a52cff';ctx.shadowBlur=28;
+ ctx.beginPath();ctx.moveTo(0,3);ctx.lineTo(0,-70);ctx.stroke();
+ // Batang gelap metalik dengan inti energi yang tebal.
+ ctx.strokeStyle='#08050f';ctx.lineWidth=9;ctx.shadowColor='#8c28ff';ctx.shadowBlur=20;ctx.beginPath();ctx.moveTo(0,4);ctx.lineTo(0,-70);ctx.stroke();
+ ctx.strokeStyle='#512078';ctx.lineWidth=6;ctx.shadowBlur=13;ctx.beginPath();ctx.moveTo(0,2);ctx.lineTo(0,-68);ctx.stroke();
+ ctx.strokeStyle='#d78aff';ctx.lineWidth=3.2;ctx.shadowColor='#d36aff';ctx.shadowBlur=19;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-1,-13);ctx.lineTo(2,-25);ctx.lineTo(-1,-38);ctx.lineTo(1,-52);ctx.lineTo(0,-68);ctx.stroke();
+ // Kristal bercabang di bagian atas.
+ ctx.fillStyle='#160b25';ctx.strokeStyle='#c66aff';ctx.lineWidth=2;ctx.shadowColor='#bb54ff';ctx.shadowBlur=18;
+ ctx.beginPath();ctx.moveTo(0,-72);ctx.lineTo(-8,-57);ctx.lineTo(-3,-60);ctx.lineTo(-6,-48);ctx.lineTo(0,-54);ctx.lineTo(6,-46);ctx.lineTo(3,-60);ctx.lineTo(9,-56);ctx.closePath();ctx.fill();ctx.stroke();
+ // Gulungan / reel yang menyala.
+ ctx.fillStyle='#100a19';ctx.strokeStyle='#e2a2ff';ctx.lineWidth=2;ctx.shadowBlur=17;ctx.beginPath();ctx.ellipse(0,-9,7,5,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+ ctx.strokeStyle='#8f36dc';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-9,10,0,Math.PI*2);ctx.stroke();
+ // Cincin energi yang membedakan rod eksklusif.
+ ctx.strokeStyle='rgba(211,139,255,.9)';ctx.lineWidth=2.2;ctx.shadowBlur=16;ctx.beginPath();ctx.ellipse(0,-34,8,3.2,.25,0,Math.PI*2);ctx.stroke();
+ ctx.restore();ctx.restore();
 }
 function drawGalaxyParticles(){
- for(let i=galaxyParticles.length-1;i>=0;i--){const p=galaxyParticles[i];p.life--;if(p.life<=0){galaxyParticles.splice(i,1);continue;}const a=p.life/p.max;ctx.globalAlpha=a;ctx.shadowColor='#b45cff';ctx.shadowBlur=7;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size*a,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.shadowBlur=0;}
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ for(let i=galaxyParticles.length-1;i>=0;i--){const p=galaxyParticles[i];p.life--;if(p.life<=0){galaxyParticles.splice(i,1);continue;}const a=Math.max(0,p.life/p.max);ctx.globalAlpha=a;
+ ctx.shadowColor=p.color;ctx.shadowBlur=p.glow||15;ctx.fillStyle=p.color;
+ if(p.star){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot||0);ctx.fillRect(-p.size*.35,-p.size*1.7,p.size*.7,p.size*3.4);ctx.fillRect(-p.size*1.7,-p.size*.35,p.size*3.4,p.size*.7);ctx.restore();}
+ else{ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.45+.55*a),0,Math.PI*2);ctx.fill();}
+ }
+ ctx.restore();ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.globalCompositeOperation='source-over';
 }
 function drawPlayer(){let x=player.x,y=player.y;
  drawGalaxyParticles();
@@ -349,12 +372,19 @@ function loop(){
  if(dx||dy){let l=Math.hypot(dx,dy);let nx=player.x+dx/l*player.speed,ny=player.y+dy/l*player.speed;if(nx>20&&nx<world.w-20)player.x=nx;if(ny>20&&ny<world.h-20)player.y=ny}
  if(currentRod===rods.length-1){
    galaxySpawnTick++;
-   if((dx||dy)&&galaxySpawnTick%3===0){const colors=['#b65cff','#7c35d6','#e2a6ff','#6730a8'];galaxyParticles.push({x:player.x+(Math.random()-.5)*15-(dx/(Math.hypot(dx,dy)||1))*9,y:player.y+(Math.random()-.5)*13-(dy/(Math.hypot(dx,dy)||1))*9,life:24+Math.random()*15,max:39,size:1.2+Math.random()*2.1,color:colors[Math.floor(Math.random()*colors.length)]});}
-   if(galaxySpawnTick%13===0)galaxyParticles.push({x:player.x+7+(Math.random()-.5)*27,y:player.y-22+(Math.random()-.5)*35,life:18,max:18,size:1+Math.random()*1.8,color:'#d7a0ff'});
+   const colors=['#b65cff','#8b35ed','#e2a6ff','#6d22c4','#f0caff'];
+   const moving=!!(dx||dy),len=Math.hypot(dx,dy)||1;
+   // Jejak aura tebal tertinggal di belakang karakter ketika berjalan.
+   if(moving&&galaxySpawnTick%2===0){
+     for(let j=0;j<2;j++)galaxyParticles.push({x:player.x+(Math.random()-.5)*22-(dx/len)*(10+j*7),y:player.y+(Math.random()-.5)*20-(dy/len)*(10+j*7),life:35+Math.random()*24,max:59,size:2.8+Math.random()*3.5,color:colors[Math.floor(Math.random()*colors.length)],glow:22,star:Math.random()>.58,rot:Math.random()*3});
+   }
+   // Partikel aktif mengorbit batang pancing meski karakter diam.
+   if(galaxySpawnTick%3===0){const a=Math.random()*Math.PI*2,r=9+Math.random()*29;galaxyParticles.push({x:player.x+7+Math.cos(a)*r,y:player.y-34+Math.sin(a)*r,life:24+Math.random()*20,max:44,size:2+Math.random()*2.8,color:colors[Math.floor(Math.random()*colors.length)],glow:24,star:Math.random()>.45,rot:a});}
+   if(galaxySpawnTick%8===0)galaxyParticles.push({x:player.x+(Math.random()-.5)*34,y:player.y-22+(Math.random()-.5)*48,life:42,max:42,size:3+Math.random()*3,color:'#d7a0ff',glow:27,star:true,rot:Math.random()*3});
  }else{galaxyParticles.length=0;galaxySpawnTick=0}
  camX=Math.max(0,Math.min(world.w-W,player.x-W/2));camY=Math.max(0,Math.min(world.h-H,player.y-H/2));
  ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(-camX,-camY);drawWorld();drawPlayer();ctx.restore();
- let n=nearest();document.getElementById('hint').textContent=n==='pond'?'Dekati kolam: tekan AKSI untuk memancing':n==='shop'?'Dekati Pak Darto: tekan AKSI untuk menjual ikan':n==='rodShop'?'Dekati toko pancing: tekan AKSI untuk membeli alat':'Gerak: WASD / tombol arah • Cari kolam, lapak ikan, dan toko pancing';
+ let n=nearest();document.getElementById('hint').textContent=n==='pond'?'Dekati kolam: tekan AKSI untuk memancing':n==='shop'?'Dekati Pak Darto: tekan AKSI untuk menjual ikan':n==='rodShop'?'Dekati Pak Udin: tekan AKSI untuk melihat dan membeli pancingan':'Gerak: WASD / tombol arah • Cari kolam, lapak ikan, dan toko pancing';
  if(toastTimer>0&&--toastTimer===0)document.getElementById('toast').style.display='none';
  requestAnimationFrame(loop)
 }
