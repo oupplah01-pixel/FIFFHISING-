@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Kampung Pemancing — Prototype 0.1.5</title>
+<title>FIFFISHING! — Prototype 0.1.8</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{touch-action:manipulation;margin:0;background:#18251d;color:#f5f1df;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 #game{display:block;width:100vw;height:100dvh;image-rendering:pixelated;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
@@ -22,13 +22,35 @@ button.alt{background:#8b6944;box-shadow:0 3px 0 #5e452d}button:disabled{opacity
 .controls .up{grid-column:2}.controls .left{grid-column:1;grid-row:2}.controls .down{grid-column:2;grid-row:2}.controls .right{grid-column:3;grid-row:2}
 #act{position:fixed;z-index:4;right:18px;bottom:92px;width:74px;height:74px;border-radius:50%;background:#d28b3d;color:#24180c;border:3px solid #f5d59b;box-shadow:0 4px 0 #81501f}
 @media(min-width:800px){.controls{left:24px;bottom:24px}.controls button{opacity:.55}#act{right:28px;bottom:28px}}
+.fish-stage{margin:12px 0;padding:12px;background:#e5d6b4;border:2px solid #b89a6b;border-radius:14px}
+.fish-track{height:22px;position:relative;background:#b8aa8d;border:2px solid #806c4d;border-radius:20px;overflow:hidden;margin:10px 0}
+.fish-zone{position:absolute;top:0;bottom:0;background:#72ad65;border-left:2px solid #477b4b;border-right:2px solid #477b4b}
+.fish-marker{position:absolute;top:-3px;bottom:-3px;width:5px;background:#fff4cf;border:1px solid #5a412b;box-shadow:0 0 4px #382d20;left:0}
+.fish-stats{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:800}
+.fish-meter{height:10px;border-radius:9px;background:#c9b99a;overflow:hidden;margin:5px 0 10px}
+.fish-meter>i{display:block;height:100%;width:0;background:#4d9858;transition:width .08s linear}
+.fish-meter.danger>i{background:#c45d49}
+#reel{width:100%;min-height:54px;font-size:17px;background:#477b4b;touch-action:none;user-select:none;-webkit-user-select:none}
+#reel.active{background:#b87932;box-shadow:0 3px 0 #80501f}
+.fish-result{padding:10px;border-radius:10px;background:#e9dfc8;margin-top:10px}
+
+#adminBtn{position:fixed;z-index:4;top:12px;right:12px;background:#7653a6;border:2px solid #c7a9f0;box-shadow:0 3px 0 #49336b;padding:9px 12px;font-size:12px}
+.admin-note{background:#e8ddf4;border:1px solid #b69bd8;padding:9px;border-radius:10px;font-size:12px;color:#49336b}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.admin-grid button{width:100%;padding:10px 6px}
+.admin-field{display:flex;flex-direction:column;gap:5px;margin:10px 0;font-size:13px;font-weight:700}
+.admin-field input,.admin-field select{width:100%;padding:10px;border:1px solid #b89a6b;border-radius:9px;background:#fffaf0;color:#382d20;font:inherit}
+#version{position:fixed;z-index:2;left:8px;bottom:6px;padding:4px 7px;
+background:#17251fbd;border:1px solid #718b67;border-radius:7px;
+color:#d9e4cc;font-size:10px;font-weight:700;letter-spacing:.3px;
+pointer-events:none}
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
-<div class="hud"><div class="pill">🎣 Kampung Pemancing</div><div class="pill" id="money">💰 Rp 100</div><div class="pill" id="bag">🐟 Ikan: 0</div></div>
+<canvas id="game"></canvas><div id="version">FIFFISHING! v0.1.8</div>
+<div class="hud"><div class="pill">🎣 FIFFISHING!</div><div class="pill" id="money">💰 Rp 100</div><div class="pill" id="bag">🐟 Ikan: 0</div></div>
 <div id="hint">Jelajahi kampung. Dekati kolam atau lapak ikan.</div>
-<div id="toast"></div>
+<div id="toast"></div><button id="adminBtn" type="button">⚙ ADMIN</button>
 <div class="controls"><button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button></div>
 <button id="act">AKSI</button>
 <div id="panel"><div class="sheet" id="sheet"></div></div>
@@ -63,6 +85,7 @@ const houses=[{x:120,y:80,w:190,h:150,c:'#b86e4d'},{x:820,y:90,w:210,h:160,c:'#d
 const trees=[];for(let i=0;i<34;i++){let x=(i*197+73)%world.w,y=(i*131+47)%world.h;if(Math.abs(x-475)>250||Math.abs(y-420)>180)trees.push({x,y})}
 let inventory=[],money=100,mode=null,biteTimer=0,castTimer=0,toastTimer=0;
 let currentRod=0;
+let forcedFishNext=null;
 
 // Simpan progres lokal di perangkat/browser yang sama.
 const SAVE_KEY='fiffishing_save_v1';
@@ -122,7 +145,8 @@ const fish=[
 {name:'Ikan Gurame',rarity:'Langka',chance:5,price:160,minKg:1,maxKg:7,color:'#d5a45d',tier:2},
 {name:'Ikan Gabus',rarity:'Epik',chance:2.5,price:450,minKg:2,maxKg:12,color:'#87906b',tier:3},
 {name:'Arwana Emas',rarity:'Legendaris',chance:.49,price:2200,minKg:4,maxKg:28,color:'#e6b84f',tier:4},
-{name:'Koi Mistik',rarity:'Mistik',chance:.01,price:10000,minKg:1,maxKg:8,color:'#ef8e8a',tier:5}
+{name:'Koi Mistik',rarity:'Mistik',chance:.009,price:10000,minKg:1,maxKg:8,color:'#ef8e8a',tier:5},
+{name:'Naga Air',rarity:'Secret',chance:.001,price:50000,minKg:8,maxKg:35,color:'#8fe5d1',tier:6}
 ];
 const keys={};addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key.toLowerCase()]=true;if(e.key===' '||e.key==='Enter')action()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
@@ -136,8 +160,91 @@ function action(){if(mode){return}let n=nearest();if(n==='pond')openFishing();el
 function showPanel(content){document.getElementById('sheet').innerHTML=content;document.getElementById('panel').style.display='flex';mode='panel'}
 function closePanel(){document.getElementById('panel').style.display='none';mode=null}
 function openFishing(){showPanel(`<h2>🎣 Tepi Kolam</h2><p>Kamu berdiri di tepi kolam kampung. Lempar kail dan tunggu ikan menyambar.</p><p class="muted">Setiap ikan punya peluang dan harga berbeda. Kesabaran bisa membawa tangkapan langka!</p><div class="actions"><button id="cast">Mulai memancing</button><button class="alt" id="back">Kembali</button></div><p id="fishstatus" class="muted"></p>`);document.getElementById('back').onclick=closePanel;document.getElementById('cast').onclick=cast}
-function cast(){if(castTimer>0)return;let btn=document.getElementById('cast'),status=document.getElementById('fishstatus');btn.disabled=true;status.textContent='Kail sudah dilempar... menunggu ikan menggigit';castTimer=1;let wait=(2200+Math.random()*2800)/rods[currentRod].chanceRate;setTimeout(()=>{status.textContent='🐟 Ada ikan yang menyambar!';btn.disabled=false;btn.textContent='Tarik kail!';btn.onclick=catchFish;castTimer=0;biteTimer=1},wait)}
-function catchFish(){if(!biteTimer)return;biteTimer=0;let rod=rods[currentRod],weighted=fish.map(f=>f.chance*Math.pow(rod.rarityEffect,f.tier)),sum=weighted.reduce((a,b)=>a+b,0),r=Math.random()*sum,acc=0,got=fish[0];for(let i=0;i<fish.length;i++){acc+=weighted[i];if(r<acc){got=fish[i];break}}let weight=got.minKg+Math.random()*(got.maxKg-got.minKg);let status=document.getElementById('fishstatus'),btn=document.getElementById('cast');if(weight>rod.maxKg){status.innerHTML=`<b>${got.name}</b> menyambar, tapi terlalu berat untuk ${rod.name}!<br>Ikan berhasil lepas. Maksimum pancing: ${rod.maxKg} kg.`;btn.textContent='Coba lagi';btn.disabled=false;btn.onclick=()=>{status.textContent='';btn.textContent='Mulai memancing';btn.onclick=cast};return}got={...got,weight};inventory.push(got);updateHud();saveGame();status.innerHTML=`Kamu mendapatkan <b>${got.name}</b>!<br>Kelangkaan: ${got.rarity}<br>Berat: ${weight.toFixed(2)} kg<br>Harga jual: Rp ${got.price.toLocaleString('id-ID')}`;btn.textContent='Mancing lagi';btn.disabled=false;btn.onclick=()=>{status.textContent='';btn.textContent='Mulai memancing';btn.onclick=cast}}
+let fishingRound=null,fishingFrame=null,fishingLast=0,fishingHold=false,fishingMarker=0,fishingDirection=1,fishingProgress=0,fishingTension=0,fishingAttempts=0,fishingZone={start:35,width:25};
+function pickFish(){
+ if(forcedFishNext){const chosen=forcedFishNext;forcedFishNext=null;return chosen;}
+ const rod=rods[currentRod];
+ const weighted=fish.map(f=>f.chance*Math.pow(rod.rarityEffect,f.tier));
+ const sum=weighted.reduce((a,b)=>a+b,0);let r=Math.random()*sum,acc=0;
+ for(let i=0;i<fish.length;i++){acc+=weighted[i];if(r<acc)return fish[i]}
+ return fish[0];
+}
+function cast(){
+ if(castTimer>0)return;
+ const status=document.getElementById('fishstatus'),btn=document.getElementById('cast');
+ if(!status||!btn)return;
+ btn.disabled=true;status.textContent='🎣 Kamu melempar kail...';castTimer=1;
+ const wait=1600+Math.random()*2400;
+ setTimeout(()=>{
+   castTimer=0;
+   if(!document.getElementById('fishstatus'))return;
+   fishingRound=pickFish();if(fishingRound.rarity==='Secret'){say('🐟 IKAN SECRET TELAH DITEMUKAN! Silakan berburu dan tangkap!');}fishingProgress=0;fishingTension=0;fishingAttempts=0;fishingMarker=Math.random()*45;fishingDirection=1;
+   startFishingMinigame();
+ },wait);
+}
+function startFishingMinigame(){
+ const f=fishingRound,rod=rods[currentRod];
+ // Rarity narrows the timing window; better rods widen it and slow the fish.
+ const width=Math.max(9,27-f.tier*2.7+currentRod*2.4);
+ fishingZone={start:Math.max(3,Math.min(97-width,Math.random()*(100-width))),width};
+ const status=document.getElementById('fishstatus');
+ status.innerHTML=`<b>🐟 ${f.name} menyambar!</b><br>Ikan ${f.rarity}. Tahan tombol TARIK saat penanda berada di zona hijau, lalu lepaskan di luar zona. Jangan biarkan tarikan penuh.`;
+ const btn=document.getElementById('cast');
+ btn.textContent='Mulai tarik ikan';btn.disabled=false;
+ btn.onclick=()=>showFishingControls();
+}
+function showFishingControls(){
+ const f=fishingRound;
+ const difficulty=['Mudah','Normal','Sulit','Sangat sulit','Ekstrem','Ekstrem','Ekstrem'][f.tier]||'Sulit';
+ const status=document.getElementById('fishstatus');
+ status.innerHTML=`<div class="fish-stage"><div class="fish-stats"><span>Tarikan ikan</span><span id="progressText">0%</span></div><div class="fish-meter"><i id="progressFill"></i></div><div class="fish-stats"><span>Ketegangan senar</span><span id="tensionText">0%</span></div><div class="fish-meter danger"><i id="tensionFill"></i></div><div class="fish-track"><div class="fish-zone" id="fishZone"></div><div class="fish-marker" id="fishMarker"></div></div><div class="muted">Kesulitan: ${difficulty} • Kualitas pancing: ${rods[currentRod].name}</div><button id="reel">TARIK IKAN</button><p class="muted" style="margin-bottom:0">Tekan dan tahan saat penanda di zona hijau. Lepaskan ketika keluar.</p></div>`;
+ const btn=document.getElementById('cast');btn.textContent='';btn.disabled=true;
+ const reel=document.getElementById('reel');
+ reel.addEventListener('pointerdown',e=>{e.preventDefault();fishingHold=true;reel.classList.add('active');try{reel.setPointerCapture(e.pointerId)}catch(_){}});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>reel.addEventListener(ev,()=>{fishingHold=false;reel.classList.remove('active')}));
+ fishingLast=performance.now();cancelAnimationFrame(fishingFrame);fishingFrame=requestAnimationFrame(fishingLoop);
+}
+function fishingLoop(now){
+ const dt=Math.min(.05,(now-fishingLast)/1000||.016);fishingLast=now;
+ const f=fishingRound;if(!f)return;
+ const speed=(25+f.tier*8-currentRod*3);
+ fishingMarker+=fishingDirection*speed*dt;
+ if(fishingMarker>=100){fishingMarker=100;fishingDirection=-1}if(fishingMarker<=0){fishingMarker=0;fishingDirection=1}
+ const inZone=fishingMarker>=fishingZone.start&&fishingMarker<=fishingZone.start+fishingZone.width;
+ if(fishingHold){if(inZone){fishingProgress+=dt*(18+currentRod*2);fishingTension=Math.max(0,fishingTension-dt*13)}else{fishingTension+=dt*(20+f.tier*5-currentRod*2)}}
+ else{fishingTension=Math.max(0,fishingTension-dt*7);}
+ fishingProgress=Math.min(100,fishingProgress);fishingTension=Math.min(100,fishingTension);
+ const marker=document.getElementById('fishMarker'),zone=document.getElementById('fishZone'),pf=document.getElementById('progressFill'),tf=document.getElementById('tensionFill');
+ if(!marker||!zone||!pf||!tf)return;
+ marker.style.left=`${fishingMarker}%`;zone.style.left=`${fishingZone.start}%`;zone.style.width=`${fishingZone.width}%`;
+ pf.style.width=`${fishingProgress}%`;tf.style.width=`${fishingTension}%`;
+ document.getElementById('progressText').textContent=Math.floor(fishingProgress)+'%';document.getElementById('tensionText').textContent=Math.floor(fishingTension)+'%';
+ if(fishingProgress>=100){finishFishing(true);return}
+ if(fishingTension>=100){finishFishing(false);return}
+ fishingFrame=requestAnimationFrame(fishingLoop);
+}
+function finishFishing(success){
+ cancelAnimationFrame(fishingFrame);fishingHold=false;
+ const btn=document.getElementById('cast'),status=document.getElementById('fishstatus');
+ if(success){
+   const f=fishingRound,rod=rods[currentRod];let weight=f.minKg+Math.random()*(f.maxKg-f.minKg);
+   if(weight>rod.maxKg){
+     status.innerHTML=`<div class="fish-result"><b>${f.name} terlalu kuat!</b><br>Pancing ${rod.name} hanya mampu menahan ${rod.maxKg} kg. Ikan berhasil lepas.</div>`;
+   }else{
+     const caught={...f,weight};inventory.push(caught);updateHud();saveGame();
+     status.innerHTML=`<div class="fish-result"><b>🎉 Berhasil menangkap ${f.name}!</b><br>Kelangkaan: ${f.rarity}<br>Berat: ${weight.toFixed(2)} kg<br>Harga jual: Rp ${f.price.toLocaleString('id-ID')}</div>`;
+   }
+   btn.textContent='Mancing lagi';btn.disabled=false;btn.onclick=resetFishing;
+ }else if(fishingAttempts===0){
+   fishingAttempts=1;fishingTension=42;fishingProgress=Math.max(0,fishingProgress-12);
+   status.innerHTML=`<b>⚠️ Ikan hampir lepas!</b><br>Kesempatan kedua! Ikan masih bertahan. Coba lagi dengan tempo lebih hati-hati.`;
+   setTimeout(()=>{if(fishingRound){showFishingControls();say('Kesempatan kedua dimulai!')}},850);
+ }else{
+   status.innerHTML=`<div class="fish-result"><b>🐟 ${fishingRound.name} berhasil lepas.</b><br>Jangan menyerah, coba lagi. Pancing yang lebih bagus akan membantu menghadapi ikan langka.</div>`;
+   btn.textContent='Coba memancing lagi';btn.disabled=false;btn.onclick=resetFishing;fishingRound=null;
+ }
+}
+function resetFishing(){fishingRound=null;fishingHold=false;const status=document.getElementById('fishstatus'),btn=document.getElementById('cast');if(status)status.textContent='';if(btn){btn.textContent='Mulai memancing';btn.disabled=false;btn.onclick=cast}fishingAttempts=0}
 function fishSellValue(f){return Math.max(1,Math.round(f.price*(f.weight||1)));}
 function openShop(){
  let total=inventory.reduce((s,f)=>s+fishSellValue(f),0);
@@ -153,6 +260,29 @@ function openShop(){
  };
 }
 function openRodShop(){let list=rods.map((r,i)=>`<div class="item"><div><b>${r.name}</b><br><span class="muted">${r.desc}</span><br><span class="muted">Maks ${r.maxKg} kg • Chance ${r.chanceRate.toFixed(2)}x • Rarity effect ${r.rarityEffect.toFixed(2)}x</span></div><div style="text-align:right;white-space:nowrap"><b>Rp ${r.price.toLocaleString('id-ID')}</b><br>${i===currentRod?'<b>Dipakai</b>':i<currentRod?'<span class="muted">Dimiliki</span>':`<button data-buy="${i}" ${money<r.price?'disabled':''}>Beli</button>`}</div></div>`).join('');showPanel(`<h2>🎣 Toko Pancing Pak Udin</h2><p>“Pilih pancing yang cocok. Makin bagus alatnya, makin besar ikan dan makin langka tangkapan yang bisa kamu incar.”</p><p class="muted">Uang kamu: Rp ${money.toLocaleString('id-ID')}</p>${list}<div class="actions"><button class="alt" id="back">Tutup toko</button></div>`);document.getElementById('back').onclick=closePanel;document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{let i=Number(b.dataset.buy),r=rods[i];if(i!==currentRod&&i>currentRod&&money>=r.price){money-=r.price;currentRod=i;updateHud();saveGame();say(r.name+' berhasil dibeli!');openRodShop()}})}
+
+function openAdmin(){
+ const fishOptions=fish.map((f,i)=>`<option value="${i}" ${f.rarity==='Secret'?'selected':''}>${f.name} — ${f.rarity}</option>`).join('');
+ const rodOptions=rods.map((r,i)=>`<option value="${i}" ${i===currentRod?'selected':''}>${r.name} (maks ${r.maxKg} kg)</option>`).join('');
+ showPanel(`<h2>⚙ Admin Panel — Owner</h2><p class="admin-note"><b>Mode pengujian lokal.</b> Panel ini hanya mengubah data di browser/perangkat ini. Belum ada akun atau server multiplayer, jadi ini belum menjadi sistem admin aman untuk game online.</p>
+ <div class="item"><span>Saldo saat ini</span><b>Rp ${money.toLocaleString('id-ID')}</b></div>
+ <label class="admin-field">Atur uang (Rp)<input id="adminMoney" type="number" min="0" step="100" value="${money}"></label>
+ <div class="admin-grid"><button id="setMoney">Simpan saldo</button><button id="richMoney">Saldo tak terbatas (uji)</button></div>
+ <label class="admin-field">Pilih pancing untuk dipakai<select id="adminRod">${rodOptions}</select></label>
+ <div class="admin-grid"><button id="equipRod">Pakai pancing</button><button id="unlockRods">Miliki semua pancing</button></div>
+ <label class="admin-field">Pilih ikan untuk dimunculkan<select id="adminFish">${fishOptions}</select></label>
+ <div class="admin-grid"><button id="spawnFish">Spawn ikan berikutnya</button><button id="spawnSecret">Spawn Secret</button></div>
+ <p class="muted">Ikan yang di-spawn akan menjadi target pada lemparan berikutnya. Pengumuman Secret muncul saat ikan Secret menyambar.</p>
+ <div class="actions"><button class="alt" id="adminBack">Tutup admin</button></div>`);
+ document.getElementById('adminBack').onclick=closePanel;
+ document.getElementById('setMoney').onclick=()=>{const v=Number(document.getElementById('adminMoney').value);if(Number.isFinite(v)&&v>=0){money=Math.floor(v);updateHud();saveGame();say('Saldo admin berhasil diatur.');openAdmin()}else say('Masukkan nominal yang valid.')};
+ document.getElementById('richMoney').onclick=()=>{money=999999999;updateHud();saveGame();say('Saldo uji berhasil ditambahkan.');openAdmin()};
+ document.getElementById('equipRod').onclick=()=>{currentRod=Number(document.getElementById('adminRod').value)||0;updateHud();saveGame();say(rods[currentRod].name+' dipakai.');openAdmin()};
+ document.getElementById('unlockRods').onclick=()=>{money=999999999;currentRod=rods.length-1;updateHud();saveGame();say('Semua pancing tersedia untuk pengujian!');openAdmin()};
+ document.getElementById('spawnFish').onclick=()=>{const i=Number(document.getElementById('adminFish').value);forcedFishNext=fish[Math.max(0,Math.min(fish.length-1,i))];say(forcedFishNext.name+' disiapkan. Lempar kail untuk memancingnya!');closePanel()};
+ document.getElementById('spawnSecret').onclick=()=>{forcedFishNext=fish.find(f=>f.rarity==='Secret')||fish[fish.length-1];say('🐟 IKAN SECRET TELAH MUNCUL! Silakan berburu dan tangkap!');closePanel()};
+}
+
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
 function drawWorld(){
  rect(0,0,world.w,world.h,'#83a96b');
@@ -204,6 +334,7 @@ function loop(){
  if(toastTimer>0&&--toastTimer===0)document.getElementById('toast').style.display='none';
  requestAnimationFrame(loop)
 }
+document.getElementById('adminBtn').addEventListener('click',openAdmin);
 document.getElementById('panel').addEventListener('click',e=>{if(e.target.id==='panel')closePanel()});
 const hadSave=loadGame();
 updateHud();
